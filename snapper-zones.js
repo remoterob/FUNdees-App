@@ -1,4 +1,4 @@
-// snapper-zones.js: no-spearing zones for Snapper Slayer. GENERATED DATA, do not hand-edit.
+// snapper-zones.js: no-spearing zones for Snappa Slayer. GENERATED DATA, do not hand-edit.
 // Every NZ marine reserve (Marine Reserves Act; Hauraki Gulf / Tikapa Moana Marine
 // Protection Act 2025 s13) and Hauraki Gulf high protection area (2025 Act s20) in
 // the area entries are accepted from. Seafloor protection areas are left out

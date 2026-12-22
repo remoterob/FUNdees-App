@@ -1,4 +1,4 @@
-// snapper-scoring.js — Snapper Slayer scoring + coordinate parsing.
+// snapper-scoring.js — Snappa Slayer scoring + coordinate parsing.
 // Shared by the browser (window.SnapperScoring, for the live preview) and by
 // netlify/functions/ss-snapper.js (the authoritative score).
 //
@@ -58,9 +58,9 @@
   // Comp dates are whole days in New Zealand, first and last included.
   const nzToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Pacific/Auckland' });
 
-  // 'open' | 'closed' (switched off) | 'before' | 'after'
+  // 'open' | 'closed' (switched off) | 'practice' | 'before' | 'after'
   function entryState(comp, today) {
-    if (today < comp.date_start) return 'before';
+    if (today < comp.date_start) return comp.practice_open ? 'practice' : 'before';
     if (today > comp.date_end) return 'after';
     return comp.entries_open ? 'open' : 'closed';
   }

@@ -7,7 +7,16 @@
   <meta name="theme-color" content="#0A1628">
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
 <meta name="robots" content="noindex">
-<title>Snapper Slayer — Spearfishing FUNdamentals</title>
+<meta name="description" content="Spear a snapper, log it, and climb the leaderboard. The closer to the PumpHouse, the more it's worth.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="FUNdees Snappa Slayer">
+<meta property="og:description" content="Spear a snapper, log it, and climb the leaderboard. The closer to the PumpHouse, the more it's worth.">
+<meta property="og:url" content="https://spearfishingfundamentals.com/snappa-slayer.html">
+<meta property="og:image" content="https://spearfishingfundamentals.com/snappa-slayer-share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>Snappa Slayer — Spearfishing FUNdamentals</title>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@300;400;500&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <style>
@@ -57,7 +66,9 @@ a.link{color:var(--surge);text-decoration:none;font-weight:500}
 .photo-pick .btn{flex:1 1 140px;margin:0;text-align:center;cursor:pointer;position:relative}
 .photo-pick input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 
-/* snapper slayer */
+/* snappa slayer */
+.logo{display:block;width:100%;max-width:560px;height:auto;margin:0 auto}
+.hero .sub{text-align:center}
 #map{height:340px;border-radius:4px;background:var(--deep);z-index:0}
 .card .grid2 .lbl:first-child{margin-top:0.85rem}
 .score-box{margin:1.25rem 0 0;font-size:0.9rem}
@@ -84,23 +95,25 @@ a.link{color:var(--surge);text-decoration:none;font-weight:500}
   <div class="center-msg" id="loading">Loading…</div>
 
   <div class="center-msg" id="guest" style="display:none">
-    <h2>Snapper Slayer</h2>
-    <p style="margin-bottom:1.5rem">Big snapper, close to home.<br>Sign in with your FUNdees account to enter.</p>
-    <a class="btn" href="/auth.html?next=/snapper-slayer.html" style="display:inline-block;text-decoration:none">Sign In</a>
-    <p style="margin-top:1rem;font-size:0.82rem">No account? <a class="link" href="/auth.html?tab=signup&amp;next=/snapper-slayer.html">Join the club</a> first.</p>
+    <h1><img class="logo" src="/snappa-slayer.webp" width="1000" height="417" alt="FUNdees Snappa Slayer"></h1>
+    <p style="margin:1rem 0 1.5rem">Big snapper, close to home.<br>Sign in with your FUNdees account to enter.</p>
+    <a class="btn" href="/auth.html?next=/snappa-slayer.html" style="display:inline-block;text-decoration:none">Sign In</a>
+    <p style="margin-top:1rem;font-size:0.82rem">No account? <a class="link" href="/auth.html?tab=signup&amp;next=/snappa-slayer.html">Join the club</a> first.</p>
   </div>
 
   <div class="center-msg" id="no-comp" style="display:none">
     <h2>No Competition Open</h2>
-    <p id="no-comp-text">Snapper Slayer isn't running right now. Check back soon.</p>
+    <p id="no-comp-text">Snappa Slayer isn't running right now. Check back soon.</p>
   </div>
 
   <div id="app" style="display:none">
     <div class="hero">
-      <h1 id="comp-name"></h1>
+      <h1><img class="logo" id="comp-name" src="/snappa-slayer.webp" width="1000" height="417" alt=""></h1>
       <div class="sub" id="comp-sub"></div>
     </div>
     <div class="notice warn" id="draft-note" style="display:none">This comp is a draft, so only admins can see it. Make it active on the Admin tab when you're ready.</div>
+
+    <div class="notice warn" id="practice-note" style="display:none"></div>
 
     <div class="tabs" id="tabs">
       <button class="tab active" data-tab="enter">Enter a Snapper</button>
@@ -177,6 +190,8 @@ a.link{color:var(--surge);text-decoration:none;font-weight:500}
             <select class="field" id="a-status"><option value="draft">Draft (admins only)</option><option value="active">Active (members can see it)</option><option value="archived">Archived (hidden)</option></select></div>
           <div><label class="lbl" for="a-open">Entries</label>
             <select class="field" id="a-open"><option value="false">Closed</option><option value="true">Open during the comp dates</option></select></div>
+          <div><label class="lbl" for="a-practice">Practice before the first day</label>
+            <select class="field" id="a-practice"><option value="false">Off</option><option value="true">On (entries don't count)</option></select></div>
           <div><label class="lbl" for="a-start">First day</label><input class="field" id="a-start" type="date"></div>
           <div><label class="lbl" for="a-end">Last day</label><input class="field" id="a-end" type="date"></div>
           <div><label class="lbl" for="a-best">Fish that count per person</label>
@@ -252,10 +267,12 @@ function apply(next){
 
 function render(){
   const c = state.comp;
-  $('comp-name').textContent = c.name;
+  $('comp-name').alt = c.name;
   $('comp-sub').textContent = `The closer to ${c.centre_name}, the more your snapper is worth.`;
   $('draft-note').style.display = c.status === 'draft' ? '' : 'none';
-  const open = state.entry_state === 'open';
+  const practice = state.entry_state === 'practice', open = practice || state.entry_state === 'open';
+  $('practice-note').style.display = practice ? '' : 'none';
+  $('practice-note').innerHTML = `<strong style="font-weight:500">Practice round.</strong> Have a play. Nothing you enter now counts, and the leaderboards start fresh when the comp opens on ${day(c.date_start)}.`;
   $('closed-note').style.display = open ? 'none' : '';
   $('closed-note').textContent = { before:`Entries open on ${day(c.date_start)}.`, after:`The comp finished on ${day(c.date_end)}.` }[state.entry_state] || 'Entries are closed right now.';
   $('btn-log').disabled = !open;
@@ -291,7 +308,7 @@ function render(){
   if (state.is_admin){
     $('a-name').value = c.name; $('a-status').value = c.status; $('a-open').value = String(c.entries_open);
     $('a-best').value = c.count_best;
-    $('a-start').value = c.date_start; $('a-end').value = c.date_end; $('a-rules').value = c.rules_text; $('a-prizes').value = c.prizes_text;
+    $('a-practice').value = String(c.practice_open); $('a-start').value = c.date_start; $('a-end').value = c.date_end; $('a-rules').value = c.rules_text; $('a-prizes').value = c.prizes_text;
     $('a-ppk').value = c.points_per_kg; $('a-half').value = c.half_distance_km;
     $('a-catches').innerHTML = state.catches.length ? state.catches.map(x => catchRow(x, true)).join('') : '<div class="hint">No catches yet.</div>';
     examples();
@@ -447,9 +464,9 @@ async function logCatch(){
     clearSpot();
     if (map) map.setView(...HOME_VIEW, { animate:false });
     apply(next);
-    say('enter-msg', 'Snapper entered. See the Leaderboard tab for where you sit.', true);
+    say('enter-msg', (state.entry_state === 'practice' ? 'Practice snapper' : 'Snapper') + ' entered. See the Leaderboard tab for where you sit.', true);
   } catch(e){ say('enter-msg', e.message); }
-  btn.textContent = btnLabel(); btn.disabled = state.entry_state !== 'open';
+  btn.textContent = btnLabel(); btn.disabled = !['open','practice'].includes(state.entry_state);
 }
 
 async function removeCatch(id){
@@ -470,7 +487,7 @@ function examples(){
 async function saveSettings(){
   const btn = $('btn-settings'); btn.disabled = true;
   try {
-    apply(await api({ action:'settings', name:$('a-name').value, status:$('a-status').value, entries_open:$('a-open').value==='true',
+    apply(await api({ action:'settings', name:$('a-name').value, status:$('a-status').value, entries_open:$('a-open').value==='true', practice_open:$('a-practice').value==='true',
       date_start:$('a-start').value, date_end:$('a-end').value, rules_text:$('a-rules').value, prizes_text:$('a-prizes').value,
       count_best:Number($('a-best').value),
       points_per_kg:Number($('a-ppk').value), half_distance_km:Number($('a-half').value) }));

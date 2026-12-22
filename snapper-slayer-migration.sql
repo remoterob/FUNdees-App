@@ -1,5 +1,5 @@
 -- ============================================================
--- SNAPPER SLAYER — competition module (schema + seed)
+-- SNAPPA SLAYER — competition module (schema + seed)
 -- ============================================================
 -- Run once in Supabase → SQL Editor. Safe to re-run (idempotent).
 -- Needs is_admin() and update_updated_at() from supabase-schema.sql.
@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS ss_competitions (
   name             TEXT NOT NULL,
   status           TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','active','archived')),
   entries_open     BOOLEAN NOT NULL DEFAULT false,  -- organisers' on/off switch, on top of the dates
+  practice_open    BOOLEAN NOT NULL DEFAULT false,  -- allow practice entries before date_start
   date_start       DATE NOT NULL,                   -- first and last day, NZ time, inclusive
   date_end         DATE NOT NULL,
   rules_text       TEXT NOT NULL DEFAULT '',
@@ -53,6 +54,7 @@ CREATE TABLE IF NOT EXISTS ss_catches (
   lat            DOUBLE PRECISION NOT NULL,
   lng            DOUBLE PRECISION NOT NULL,
   photo_url      TEXT NOT NULL,
+  practice       BOOLEAN NOT NULL DEFAULT false,  -- entered before the comp: never counts
   deleted        BOOLEAN NOT NULL DEFAULT false,
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -68,7 +70,7 @@ CREATE POLICY ss_catches_admin ON ss_catches      FOR ALL USING (is_admin());
 
 -- Starts as a draft: only admins can see it until it is made active.
 INSERT INTO ss_competitions (name, date_start, date_end, rules_text)
-SELECT 'FUNdees Snapper Slayer', '2027-02-01', '2027-04-30',
+SELECT 'FUNdees Snappa Slayer', '2027-02-01', '2027-04-30',
 '1. Snapper only, speared on breath hold. No tanks or any other underwater breathing gear.
 2. Your snapper must be legally caught: legal size, within the daily limit, and not from a marine reserve or high protection area. Those are marked in red on the map, and a fish from inside one can''t be entered.
 3. It must be speared between the comp dates above.

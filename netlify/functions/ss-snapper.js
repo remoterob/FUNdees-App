@@ -1,6 +1,6 @@
 // netlify/functions/ss-snapper.js
 //
-// Snapper Slayer — everything the page needs. Scores are computed here from
+// Snappa Slayer — everything the page needs. Scores are computed here from
 // the competition's settings, so the client can never inflate one, and catch
 // locations are only returned to the person who entered them and to admins.
 // The leaderboards never carry a location, whoever is asking.
@@ -30,7 +30,8 @@ const date = v => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || !(new Date(s + 'T00:00:00Z').toJSON() || '').startsWith(s)) throw new UserError('Enter a valid date.');
   return s;
 };
-const isOpen = comp => S.entryState(comp, S.nzToday()) === 'open';
+const isPractice = comp => S.entryState(comp, S.nzToday()) === 'practice';
+const isOpen = comp => isPractice(comp) || S.entryState(comp, S.nzToday()) === 'open';
 
 const SETTINGS = {
   date_start: date,
@@ -40,6 +41,7 @@ const SETTINGS = {
   name: v => { const s = String(v || '').trim().slice(0, 100); if (!s) throw new UserError('Enter a name.'); return s; },
   status: v => { if (!['draft', 'active', 'archived'].includes(v)) throw new UserError('Unknown status.'); return v; },
   entries_open: v => v === true,
+  practice_open: v => v === true,
   points_per_kg: positive(1000),
   half_distance_km: positive(1000),
   count_best: v => {
@@ -67,9 +69,10 @@ async function currentComp(isAdmin) {
 
 async function readState(comp, member) {
   if (!comp) return { comp: null, is_admin: !!member.is_admin };
+  // Practice entries only ever show during practice. They are kept, but never count.
   const rows = await must(supabaseAdmin.from('ss_catches')
     .select('id, member_id, weight_g, lat, lng, photo_url, created_at, members(full_name)')
-    .eq('competition_id', comp.id).eq('deleted', false).order('created_at', { ascending: false }));
+    .eq('competition_id', comp.id).eq('deleted', false).eq('practice', isPractice(comp)).order('created_at', { ascending: false }));
 
   const catches = rows.map(r => {
     const mine = r.member_id === member.id;
@@ -103,7 +106,8 @@ async function logCatch(comp, member, body) {
     throw new UserError('A photo of your snapper is required.');
 
   await must(supabaseAdmin.from('ss_catches').insert({
-    competition_id: comp.id, member_id: member.id, weight_g, lat, lng, photo_url: body.photo_url
+    competition_id: comp.id, member_id: member.id, weight_g, lat, lng, photo_url: body.photo_url,
+    practice: isPractice(comp)
   }));
 }
 
