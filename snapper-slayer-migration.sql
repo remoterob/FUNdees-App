@@ -75,5 +75,6 @@ SELECT 'FUNdees Snappa Slayer', '2027-02-01', '2027-04-30',
 2. Your snapper must be legally caught: legal size, within the daily limit, and not from a marine reserve or high protection area. Those are marked in red on the map, and a fish from inside one can''t be entered.
 3. It must be speared between the comp dates above.
 4. Weigh it whole, not gutted or gilled, and add a photo.
-5. Enter the spot where you speared it. Your location will not be shared: other people only see your photo, weight, score and distance from the PumpHouse. Only you and the comp admins can see the spot itself.'
+5. Enter the spot where you speared it. Your location will not be shared. Only you and the comp admins can see the spot itself.
+6. You need an active FUNdees membership to enter. Anyone can view the leaderboards without signing in, so your name, photo, weight, score and distance from the PumpHouse are public.'
 WHERE NOT EXISTS (SELECT 1 FROM ss_competitions);
