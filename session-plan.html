@@ -734,9 +734,9 @@ async function selectSession(sessId, date) {
   const enrolled = (currentSession.enrolments||[]).filter(e => e.status === 'enrolled');
 
   // Build lead selector — fetch all qualified leads/admins
-  const { data: leads, error: leadsErr } = await sb.from('members')
+  const { data: leads, error: leadsErr } = await sb.from('member_names')
     .select('id, full_name')
-    .or('is_qualified_lead.eq.true,is_admin.eq.true')
+    .eq('is_lead', true)
     .order('full_name');
   console.log('[Lead selector] leads:', leads, 'error:', leadsErr);
 
