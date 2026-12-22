@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0A1628">
+  <link rel="apple-touch-icon" href="/icons/icon-180.png">
+<meta name="robots" content="noindex">
+<title>Snapper Slayer — Spearfishing FUNdamentals</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@300;400;500&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+:root{--midnight:#0A1628;--deep:#0D2D4A;--surge:#00CFAD;--coral:#FF5C3A;--sand:#F0EDE6;--muted:rgba(240,237,230,0.55);--dim:rgba(255,255,255,0.08);--surge-dim:rgba(0,207,173,0.1)}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:#07101e;color:var(--sand);font-family:'Barlow',sans-serif;font-weight:300;min-height:100vh;padding-top:64px}
+.wrap{max-width:900px;margin:0 auto;padding:2rem 1.25rem 4rem}
+.hero{margin-bottom:1.5rem}
+.hero h1{font-family:'Bebas Neue',sans-serif;font-size:2.6rem;line-height:1;color:var(--sand)}
+.hero .sub{color:var(--muted);font-size:0.9rem;margin-top:0.35rem}
+
+/* tabs */
+.tabs{display:flex;gap:0.25rem;overflow-x:auto;border-bottom:1px solid var(--dim);margin-bottom:1.75rem;-webkit-overflow-scrolling:touch}
+.tab{flex:0 0 auto;padding:0.7rem 1rem;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:0.85rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);background:none;border:none;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap;margin-bottom:-1px;transition:color 0.15s}
+.tab.active{color:var(--surge);border-bottom-color:var(--surge)}
+.panel{display:none}.panel.active{display:block}
+
+/* forms */
+.card{background:rgba(13,45,74,0.4);border:1px solid var(--dim);border-radius:5px;padding:1.5rem}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0.85rem}
+.lbl{display:block;font-size:0.68rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);font-weight:500;margin-bottom:0.3rem;margin-top:1rem}
+.lbl:first-child{margin-top:0}
+.field{width:100%;background:rgba(10,22,40,0.7);border:1px solid rgba(255,255,255,0.12);border-radius:3px;padding:0.7rem 0.85rem;color:var(--sand);font-family:'Barlow',sans-serif;font-size:0.9rem;font-weight:300;outline:none;transition:border-color 0.2s}
+.field:focus{border-color:var(--surge)}
+select.field{cursor:pointer}
+textarea.field{resize:vertical;min-height:70px}
+.hint{font-size:0.75rem;color:var(--muted);margin-top:0.3rem;line-height:1.5}
+.btn{background:var(--surge);color:var(--midnight);border:none;padding:0.8rem 1.6rem;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:0.9rem;letter-spacing:0.1em;text-transform:uppercase;border-radius:3px;cursor:pointer;transition:opacity 0.2s;margin-top:1.5rem}
+.btn:disabled{opacity:0.5;cursor:not-allowed}
+.btn-o{background:transparent;color:var(--sand);border:1px solid rgba(255,255,255,0.2)}
+.msg{font-size:0.82rem;margin-top:0.9rem;display:none}
+.msg.err{color:var(--coral);display:block}
+.msg.ok{color:var(--surge);display:block}
+.notice{background:var(--surge-dim);border:1px solid rgba(0,207,173,0.25);color:var(--sand);border-radius:4px;padding:1rem 1.15rem;font-size:0.85rem;line-height:1.6;margin-bottom:1.5rem}
+.notice.warn{background:rgba(245,166,35,0.1);border-color:rgba(245,166,35,0.3)}
+.sec-h{font-size:0.65rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--surge);font-weight:600;margin:1.75rem 0 0.5rem;padding-bottom:0.4rem;border-bottom:1px solid var(--dim)}
+.sec-h:first-child{margin-top:0}
+.center-msg{text-align:center;padding:4rem 1.5rem;color:var(--muted)}
+.center-msg h2{font-family:'Bebas Neue',sans-serif;font-size:2rem;color:var(--sand);margin-bottom:0.75rem}
+a.link{color:var(--surge);text-decoration:none;font-weight:500}
+@media(max-width:480px){
+  .wrap{padding:1.5rem 1rem 4rem}
+  .grid2{grid-template-columns:1fr}
+  .hero h1{font-size:2.1rem}
+}
+.photo-pick{display:flex;gap:0.5rem;flex-wrap:wrap}
+.photo-pick .btn{flex:1 1 140px;margin:0;text-align:center;cursor:pointer;position:relative}
+.photo-pick input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+
+/* snapper slayer */
+#map{height:340px;border-radius:4px;background:var(--deep);z-index:0}
+.card .grid2 .lbl:first-child{margin-top:0.85rem}
+.score-box{margin:1.25rem 0 0;font-size:0.9rem}
+.score-box b{color:var(--surge);font-size:1.5rem;font-family:'Bebas Neue',sans-serif;font-weight:400}
+.row{display:flex;align-items:center;gap:0.85rem;padding:0.7rem 1rem;margin-bottom:0.5rem}
+.row .rank{font-family:'Bebas Neue',sans-serif;font-size:1.5rem;width:1.8rem;text-align:center;color:var(--muted);flex-shrink:0}
+.row.top .rank{color:var(--surge)}
+.row img{width:56px;height:56px;object-fit:cover;border-radius:3px;display:block}
+#board img,#board-heavy img{width:84px;height:84px}
+.row .who{flex:1;min-width:0}
+.row .who strong{font-weight:500}
+.row .meta{font-size:0.78rem;color:var(--muted);line-height:1.5}
+.row .pts{text-align:right;color:var(--surge);font-weight:500;white-space:nowrap}
+.btn-s{padding:0.25rem 0.6rem;font-size:0.7rem;margin:0.35rem 0 0;border-radius:3px;cursor:pointer}
+.eg{width:100%;border-collapse:collapse;font-size:0.82rem;margin-top:0.75rem}
+.eg th,.eg td{text-align:right;padding:0.35rem 0.4rem;border-bottom:1px solid var(--dim);font-weight:300}
+.eg th:first-child,.eg td:first-child{text-align:left}
+.eg th{color:var(--muted)}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="center-msg" id="loading">Loading…</div>
+
+  <div class="center-msg" id="guest" style="display:none">
+    <h2>Snapper Slayer</h2>
+    <p style="margin-bottom:1.5rem">Big snapper, close to home.<br>Sign in with your FUNdees account to enter.</p>
+    <a class="btn" href="/auth.html?next=/snapper-slayer.html" style="display:inline-block;text-decoration:none">Sign In</a>
+    <p style="margin-top:1rem;font-size:0.82rem">No account? <a class="link" href="/auth.html?tab=signup&amp;next=/snapper-slayer.html">Join the club</a> first.</p>
+  </div>
+
+  <div class="center-msg" id="no-comp" style="display:none">
+    <h2>No Competition Open</h2>
+    <p id="no-comp-text">Snapper Slayer isn't running right now. Check back soon.</p>
+  </div>
+
+  <div id="app" style="display:none">
+    <div class="hero">
+      <h1 id="comp-name"></h1>
+      <div class="sub" id="comp-sub"></div>
+    </div>
+    <div class="notice warn" id="draft-note" style="display:none">This comp is a draft, so only admins can see it. Make it active on the Admin tab when you're ready.</div>
+
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-tab="enter">Enter a Snapper</button>
+      <button class="tab" data-tab="rules">Rules</button>
+      <button class="tab" data-tab="scores">Leaderboard</button>
+      <button class="tab" data-tab="mine">My Fish</button>
+      <button class="tab" data-tab="admin" id="tab-admin" style="display:none">Admin</button>
+    </div>
+
+    <div class="panel active" id="panel-enter">
+      <div class="notice warn" id="closed-note" style="display:none"></div>
+      <div id="current"></div>
+      <div class="card" id="enter-card">
+        <div class="sec-h" id="enter-title"></div>
+        <label class="lbl" for="f-weight">Weight (kg)</label>
+        <input class="field" id="f-weight" type="number" inputmode="decimal" min="0" step="0.01" placeholder="e.g. 2.4">
+        <div class="hint">Weigh it whole, not gutted or gilled. It must be legal size.</div>
+
+        <span class="lbl">Photo</span>
+        <div class="photo-pick">
+          <label class="btn btn-o">📷 Take photo<input type="file" accept="image/*" capture="environment" onchange="pickPhoto(this)"></label>
+          <label class="btn btn-o">🖼️ Choose from device<input type="file" accept="image/*" onchange="pickPhoto(this)"></label>
+        </div>
+        <img id="photo-preview" alt="Your snapper" style="display:none;width:100%;max-height:260px;object-fit:contain;border-radius:4px;margin-top:0.6rem">
+
+        <div class="sec-h">Where You Got It</div>
+        <div class="hint" style="margin:0 0 0.6rem">Tap the map to drop a pin, or type the coordinates below. Drag the pin to adjust it.</div>
+        <div id="map"></div>
+        <div class="hint"><span style="color:var(--coral)">■</span> No spearing: marine reserves and high protection areas. Fish from inside these can't be entered. Drop a pin if you're not sure. <a class="link" href="https://www.doc.govt.nz/hauraki-gulf-marine-protection-rules" target="_blank" rel="noopener">DOC's rules for the Gulf</a></div>
+        <div class="grid2" style="margin-top:0.85rem">
+          <div><label class="lbl" for="f-lat">Latitude</label><input class="field" id="f-lat" type="text" autocomplete="off" placeholder="-36.7850 or 36 47.10 S"></div>
+          <div><label class="lbl" for="f-lng">Longitude</label><input class="field" id="f-lng" type="text" autocomplete="off" placeholder="174.7820 or 174 46.92 E"></div>
+        </div>
+        <div class="hint" >Your location won't be shared. Other people only see the distance from the PumpHouse. Only you and the comp admins can see the spot.</div>
+
+        <div class="notice score-box" id="score-box" aria-live="polite"></div>
+        <div class="hint">By entering, you confirm your fish follows the comp rules.</div>
+        <button class="btn" id="btn-log" onclick="logCatch()">Enter Snapper</button>
+        <div class="msg" id="enter-msg" role="status"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-rules">
+      <div class="card">
+        <div class="sec-h">Comp Dates</div>
+        <div id="rules-dates"></div>
+        <div class="sec-h">Rules</div>
+        <div id="rules-text" style="white-space:pre-line;line-height:1.7"></div>
+        <div class="hint" style="margin-top:0.75rem">Check the current size and daily limits for your area on the <a class="link" href="https://www.mpi.govt.nz/fishing-aquaculture/recreational-fishing/fishing-rules/" target="_blank" rel="noopener">Fisheries New Zealand rules page</a> before you go.</div>
+        <div class="sec-h">Prize Categories</div>
+        <div style="line-height:1.7"><strong style="font-weight:500">Highest score:</strong> weight and distance combined.<br><strong style="font-weight:500">Biggest fish:</strong> the heaviest snapper, wherever it was speared.</div>
+        <div id="prizes-text" class="hint" style="white-space:pre-line"></div>
+        <div class="sec-h">Scoring</div>
+        <div class="how-scored" style="line-height:1.7"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-scores">
+      <div class="notice how-scored"></div>
+      <div class="sec-h">Highest Score</div>
+      <div id="board"></div>
+      <div class="sec-h">Biggest Fish</div>
+      <div id="board-heavy"></div>
+    </div>
+
+    <div class="panel" id="panel-mine"><div id="mine"></div></div>
+
+    <div class="panel" id="panel-admin">
+      <div class="card" style="margin-bottom:1.25rem">
+        <div class="sec-h">Competition</div>
+        <label class="lbl" for="a-name">Name</label><input class="field" id="a-name" type="text" maxlength="100">
+        <div class="grid2">
+          <div><label class="lbl" for="a-status">Status</label>
+            <select class="field" id="a-status"><option value="draft">Draft (admins only)</option><option value="active">Active (members can see it)</option><option value="archived">Archived (hidden)</option></select></div>
+          <div><label class="lbl" for="a-open">Entries</label>
+            <select class="field" id="a-open"><option value="false">Closed</option><option value="true">Open during the comp dates</option></select></div>
+          <div><label class="lbl" for="a-start">First day</label><input class="field" id="a-start" type="date"></div>
+          <div><label class="lbl" for="a-end">Last day</label><input class="field" id="a-end" type="date"></div>
+          <div><label class="lbl" for="a-best">Fish that count per person</label>
+            <input class="field" id="a-best" type="number" min="0" max="100" step="1"><div class="hint">1 = best fish only. 0 = every fish adds up.</div></div>
+        </div>
+        <label class="lbl" for="a-rules">Rules</label><textarea class="field" id="a-rules" rows="8" maxlength="5000"></textarea>
+        <label class="lbl" for="a-prizes">Prizes</label><textarea class="field" id="a-prizes" rows="3" maxlength="2000" placeholder="Leave blank to show: Prizes to be announced."></textarea>
+        <div class="sec-h">Scoring</div>
+        <div class="grid2">
+          <div><label class="lbl" for="a-ppk">Points per kg at the PumpHouse</label><input class="field" id="a-ppk" type="number" min="0.1" step="any"></div>
+          <div><label class="lbl" for="a-half">Points halve at (km)</label><input class="field" id="a-half" type="number" min="0.1" step="any"><div class="hint">Raise this to make distance matter less.</div></div>
+        </div>
+        <table class="eg" id="a-examples"></table>
+        <div class="hint">Saving a change re-scores every fish already entered.</div>
+        <button class="btn" id="btn-settings" onclick="saveSettings()">Save</button>
+        <div class="msg" id="admin-msg" role="status"></div>
+      </div>
+      <div class="sec-h">All Catches</div>
+      <div id="a-catches"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="/snapper-scoring.js"></script>
+<script src="/snapper-zones.js"></script>
+<script>
+const SUPABASE_URL  = 'https://ldlvzkjdbsabwyubdtly.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxkbHZ6a2pkYnNhYnd5dWJkdGx5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUwNzI2OTgsImV4cCI6MjA5MDY0ODY5OH0.s3WFwMZRoSzeKVLQwPGnJCU4VtaSJ3KWUJfpo0i6m8c';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+window.sb = sb;
+const S = window.SnapperScoring, ZONES = window.SnapperZones;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let state = { comp:null, catches:[], leaderboard:[], is_admin:false };
+let photo = null, map = null, pin = null, spot = null;   // spot = { lat, lng } once valid
+
+function show(id){ ['loading','guest','no-comp','app'].forEach(x => $(x).style.display = x===id ? 'block' : 'none'); }
+function say(id, text, ok){ $(id).className = 'msg ' + (ok ? 'ok' : 'err'); $(id).textContent = text; }
+
+async function api(payload){
+  const { data:{ session } } = await sb.auth.getSession();
+  if (!session) throw new Error('You have been signed out. Sign in again.');
+  const res = await fetch('/.netlify/functions/ss-snapper', {
+    method: payload ? 'POST' : 'GET',
+    headers: { 'Content-Type':'application/json', 'Authorization':`Bearer ${session.access_token}` },
+    body: payload ? JSON.stringify(payload) : undefined
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(d.error || 'Something went wrong. Please try again.');
+  return d;
+}
+
+async function boot(){
+  const { data:{ session } } = await sb.auth.getSession();
+  if (!session){ show('guest'); if (window.fnSetAuth) window.fnSetAuth(null,false); return; }
+  const { data: member } = await sb.from('members').select('id, is_admin, is_qualified_lead').eq('auth_user_id', session.user.id).maybeSingle();
+  if (window.fnSetAuth) window.fnSetAuth(member || null, false);
+  try { apply(await api()); }
+  catch(e){ $('no-comp').querySelector('h2').textContent = 'Could not load'; $('no-comp-text').textContent = e.message; show('no-comp'); }
+}
+
+function apply(next){
+  state = next;
+  if (!state.comp){ show('no-comp'); return; }
+  render();
+  show('app');
+  setupMap();
+}
+
+function render(){
+  const c = state.comp;
+  $('comp-name').textContent = c.name;
+  $('comp-sub').textContent = `The closer to ${c.centre_name}, the more your snapper is worth.`;
+  $('draft-note').style.display = c.status === 'draft' ? '' : 'none';
+  const open = state.entry_state === 'open';
+  $('closed-note').style.display = open ? 'none' : '';
+  $('closed-note').textContent = { before:`Entries open on ${day(c.date_start)}.`, after:`The comp finished on ${day(c.date_end)}.` }[state.entry_state] || 'Entries are closed right now.';
+  $('btn-log').disabled = !open;
+  $('rules-dates').textContent = `${day(c.date_start)} to ${day(c.date_end)}, both days included.`;
+  $('rules-text').textContent = c.rules_text;
+  $('prizes-text').textContent = c.prizes_text || 'Prizes to be announced.';
+  const counts = c.count_best === 0 ? 'Every fish you enter adds up.' : c.count_best === 1 ? 'Only your best-scoring fish counts.' : `Your best ${c.count_best} fish add up.`;
+  const how = `Each kg is worth ${esc(c.points_per_kg)} points at ${esc(c.centre_name)}, and half that ${esc(c.half_distance_km)} km away in a straight line. ${counts}`;
+  document.querySelectorAll('.how-scored').forEach(el => el.innerHTML = how);
+
+  $('board').innerHTML = state.leaderboard.length ? state.leaderboard.map((r,i) => `
+    <div class="card row ${i<3?'top':''}">
+      <div class="rank">${i+1}</div>${thumb(r.best)}
+      <div class="who"><strong>${esc(r.name)}</strong><div class="meta">Best: ${kg(r.best)} · ${km(r.best)}${r.fish>1?` · ${r.fish} fish entered`:''}</div></div>
+      <div class="pts">${r.score.toFixed(1)} pts</div>
+    </div>`).join('') : '<div class="hint">No snapper yet. Be the first.</div>';
+
+  $('board-heavy').innerHTML = state.heaviest.length ? state.heaviest.map((x,i) => `
+    <div class="card row ${i<3?'top':''}">
+      <div class="rank">${i+1}</div>${thumb(x)}
+      <div class="who"><strong>${esc(x.name)}</strong><div class="meta">${km(x)} · ${x.score.toFixed(1)} pts</div></div>
+      <div class="pts">${kg(x)}</div>
+    </div>`).join('') : '<div class="hint">No snapper yet.</div>';
+
+  const { best, heavy } = myBests(), mine = state.catches.filter(x => x.mine);
+  $('mine').innerHTML = mine.length ? mine.map(x => catchRow(x, false, bestNote(x))).join('') : '<div class="hint">You haven\'t entered a snapper yet.</div>';
+
+  $('enter-title').textContent = best ? 'Upgrade Your Snapper' : 'Your Snapper';
+  $('btn-log').textContent = btnLabel();
+  $('current').innerHTML = best ? `<div class="sec-h">Your Current Fish</div>${(best === heavy ? [best] : [best, heavy]).map(x => catchRow(x, false, bestNote(x))).join('')}<div class="hint" style="margin-bottom:1.25rem">Got a better one? Enter it below. It takes over if it scores more points, and counts for biggest fish if it's heavier.</div>` : '';
+
+  $('tab-admin').style.display = state.is_admin ? '' : 'none';
+  if (state.is_admin){
+    $('a-name').value = c.name; $('a-status').value = c.status; $('a-open').value = String(c.entries_open);
+    $('a-best').value = c.count_best;
+    $('a-start').value = c.date_start; $('a-end').value = c.date_end; $('a-rules').value = c.rules_text; $('a-prizes').value = c.prizes_text;
+    $('a-ppk').value = c.points_per_kg; $('a-half').value = c.half_distance_km;
+    $('a-catches').innerHTML = state.catches.length ? state.catches.map(x => catchRow(x, true)).join('') : '<div class="hint">No catches yet.</div>';
+    examples();
+  }
+  preview();
+}
+
+// My top-scoring and heaviest fish: the two a new one has to beat.
+function myBests(){
+  const mine = state.catches.filter(x => x.mine);
+  return { best: [...mine].sort(S.byScore)[0], heavy: [...mine].sort(S.byWeight)[0] };
+}
+function bestNote(x){
+  const { best, heavy } = myBests();
+  return [best?.id === x.id && 'your best score', heavy?.id === x.id && 'your biggest fish'].filter(Boolean).join(' and ');
+}
+const btnLabel = () => myBests().best ? 'Upgrade My Snapper' : 'Enter Snapper';
+
+const day = d => new Date(d+'T12:00:00').toLocaleDateString('en-NZ', { day:'numeric', month:'long', year:'numeric' });
+const kg = x => `${(x.weight_g/1000).toFixed(2)} kg`;
+const km = x => `${x.distance_km.toFixed(1)} km away`;
+const thumb = x => `<a href="${esc(x.photo_url)}" target="_blank" rel="noopener"><img src="${esc(x.photo_url)}" alt="Snapper entered by ${esc(x.name)}" loading="lazy"></a>`;
+// Plain text on purpose: a link to an outside map would hand the spot to that site.
+const spotText = x => x.lat == null ? '' : `<div class="meta">${x.lat.toFixed(5)}, ${x.lng.toFixed(5)}</div>`;
+function catchRow(x, withName, note){
+  const when = new Date(x.created_at).toLocaleString('en-NZ', { day:'numeric', month:'short', hour:'numeric', minute:'2-digit' });
+  return `<div class="card row">${thumb(x)}
+    <div class="who"><strong>${withName ? esc(x.name) : kg(x)}</strong><div class="meta">${withName ? kg(x)+' · ' : ''}${km(x)} · ${when}${note ? ' · '+note : ''}</div>${spotText(x)}</div>
+    <div class="pts">${x.score.toFixed(1)} pts${x.can_delete ? `<br><button class="btn-o btn-s" onclick="removeCatch('${esc(x.id)}')">Remove</button>` : ''}</div>
+  </div>`;
+}
+
+// ── LOCATION ──
+const HOME_VIEW = [[-36.72, 174.95], 9];
+function setupMap(){
+  if (map || !window.L) return;
+  const c = state.comp, centre = [c.centre_lat, c.centre_lng];
+  map = L.map('map').setView(...HOME_VIEW);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:18, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
+  map.attributionControl.addAttribution('Protected areas: Department of Conservation');
+  ZONES.forEach(z => L.polygon(z.polygons, { color:'#d7263d', weight:1.5, fillOpacity:0.3 }).addTo(map).bindTooltip(`No spearing: ${esc(z.name)}`, { sticky:true }));
+  L.circleMarker(centre, { radius:7, color:'#FF5C3A', fillOpacity:0.9 }).addTo(map).bindTooltip('The PumpHouse');
+  map.on('click', e => { const p = e.latlng.wrap(); setSpot(p.lat, p.lng, true); });
+}
+function setSpot(lat, lng, fillFields){
+  spot = { lat: Math.round(lat*1e6)/1e6, lng: Math.round(lng*1e6)/1e6 };
+  if (fillFields){ $('f-lat').value = spot.lat.toFixed(5); $('f-lng').value = spot.lng.toFixed(5); }
+  if (map){
+    if (!pin){
+      pin = L.marker([lat,lng], { draggable:true }).addTo(map);
+      pin.on('dragend', () => { const p = pin.getLatLng().wrap(); setSpot(p.lat, p.lng, true); });
+    } else pin.setLatLng([lat,lng]);
+    if (!fillFields) map.setView([lat,lng], Math.max(map.getZoom(), 11), { animate:false });
+  }
+  preview();
+}
+function clearSpot(){ spot = null; if (pin){ pin.remove(); pin = null; } }
+function typedCoords(){
+  const lat = S.parseCoord($('f-lat').value,'lat'), lng = S.parseCoord($('f-lng').value,'lng');
+  if (lat !== null && lng !== null && S.inNZ(lat,lng)) setSpot(lat, lng, false);
+  else { clearSpot(); preview(); }
+}
+['f-lat','f-lng'].forEach(id => $(id).addEventListener('input', typedCoords));
+$('f-weight').addEventListener('input', preview);
+
+function preview(){
+  const g = Math.round(Number($('f-weight').value)*1000), box = $('score-box');
+  box.classList.remove('warn');
+  const typed = $('f-lat').value.trim() && $('f-lng').value.trim();
+  if (typed && !spot){ box.textContent = 'Those coordinates don\'t look like a spot in New Zealand waters. Check them, or tap the map.'; return; }
+  if (!spot && !(g>0)){ box.textContent = 'Add the weight and location to see your score.'; return; }
+  if (!spot){ box.textContent = 'Now add the location to see your score.'; return; }
+  const zone = S.zoneAt(spot.lat, spot.lng, ZONES);
+  box.classList.toggle('warn', !!zone);
+  if (zone){ box.innerHTML = `<strong style="font-weight:500">No spearing here.</strong> That spot is inside ${esc(zone.name)}, so a fish from there can't be entered.`; return; }
+  const r = S.scoreCatch(g>0 ? g : 1000, spot.lat, spot.lng, state.comp);
+  const { best, heavy } = myBests();
+  const versus = !best ? '' : '<br>' + (r.score > best.score
+    ? `That beats your best score of ${best.score.toFixed(1)}.`
+    : `That doesn't beat your best score of ${best.score.toFixed(1)}, so that one stays.`)
+    + (g > heavy.weight_g ? ' It would be your new biggest fish.' : '');
+  box.innerHTML = g>0
+    ? `<b>${r.score.toFixed(1)} points</b><br>${(g/1000).toFixed(2)} kg, ${r.distance_km.toFixed(1)} km from the PumpHouse.${versus}`
+    : `${r.distance_km.toFixed(1)} km from the PumpHouse, so each kg is worth ${r.score.toFixed(1)} points.`;
+}
+
+// ── PHOTO ──
+async function pickPhoto(input){
+  const raw = input.files[0]; input.value = '';
+  if (!raw) return;
+  photo = null; $('photo-preview').style.display = 'none';
+  say('enter-msg', 'Processing photo…', true);
+  try {
+    photo = await processImage(raw);
+    $('photo-preview').src = URL.createObjectURL(photo); $('photo-preview').style.display = 'block';
+    $('enter-msg').className = 'msg';
+  } catch(e){ say('enter-msg', e.message); }
+}
+// Re-encode any browser-decodable image to a downscaled JPEG. This also drops the
+// photo's hidden data, including GPS, so every upload must go through it.
+async function canvasJpeg(file, maxDim=1600, quality=0.85){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=()=>rej(new Error('decode')); i.src=url; });
+    let w = img.naturalWidth, h = img.naturalHeight;
+    if (!w || !h) throw new Error('decode');
+    if (Math.max(w,h) > maxDim){ const s = maxDim/Math.max(w,h); w=Math.round(w*s); h=Math.round(h*s); }
+    const c = document.createElement('canvas'); c.width=w; c.height=h;
+    c.getContext('2d').drawImage(img,0,0,w,h);
+    const blob = await new Promise(r=>c.toBlob(r,'image/jpeg',quality));
+    if (!blob) throw new Error('encode');
+    return new File([blob],'photo.jpg',{type:'image/jpeg'});
+  } finally { URL.revokeObjectURL(url); }
+}
+
+// Always returns a real JPEG File. HEIC (iPhone) is decoded via heic2any when
+// the browser itself can't (e.g. Chrome/Android/desktop).
+async function processImage(file){
+  try { return await canvasJpeg(file); }
+  catch(e){
+    if (window.heic2any){
+      const out = await heic2any({ blob:file, toType:'image/jpeg', quality:0.85 });
+      const blob = Array.isArray(out) ? out[0] : out;
+      try { return await canvasJpeg(new File([blob],'photo.jpg',{type:'image/jpeg'})); }
+      catch(_){ /* fall through to the error */ }
+    }
+    throw new Error('Could not read this image. Please try a different photo (JPEG).');
+  }
+}
+
+async function uploadPhoto(file){
+  const path = `Media/snapper-slayer/${state.comp.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
+  const { error } = await sb.storage.from('Fundees').upload(path, file, { cacheControl:'3600', contentType:'image/jpeg' });
+  if (error) throw new Error('Photo upload failed. Please try again.');
+  return sb.storage.from('Fundees').getPublicUrl(path).data.publicUrl;
+}
+
+async function logCatch(){
+  const weight_g = Math.round(Number($('f-weight').value)*1000);
+  if (!(weight_g > 0)) return say('enter-msg', 'Enter the weight of your snapper.');
+  if (weight_g > S.MAX_WEIGHT_G) return say('enter-msg', `That is over ${S.MAX_WEIGHT_G/1000} kg. Check the weight.`);
+  if (!photo) return say('enter-msg', 'Add a photo of your snapper.');
+  if (!spot) return say('enter-msg', 'Drop a pin on the map or enter the coordinates.');
+  const zone = S.zoneAt(spot.lat, spot.lng, ZONES);
+  if (zone) return say('enter-msg', `That spot is inside ${zone.name}. Spearing is banned there, so it can't be entered.`);
+  const btn = $('btn-log'), at = spot;
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    const photo_url = await uploadPhoto(photo);
+    const next = await api({ action:'log', weight_g, lat:at.lat, lng:at.lng, photo_url });
+    photo = null; $('photo-preview').style.display = 'none';
+    ['f-weight','f-lat','f-lng'].forEach(id => $(id).value = '');
+    clearSpot();
+    if (map) map.setView(...HOME_VIEW, { animate:false });
+    apply(next);
+    say('enter-msg', 'Snapper entered. See the Leaderboard tab for where you sit.', true);
+  } catch(e){ say('enter-msg', e.message); }
+  btn.textContent = btnLabel(); btn.disabled = state.entry_state !== 'open';
+}
+
+async function removeCatch(id){
+  if (!confirm('Remove this snapper from the comp?')) return;
+  try { apply(await api({ action:'delete', catch_id:id })); } catch(e){ alert(e.message); }
+}
+
+// ── ADMIN ──
+function examples(){
+  const comp = { points_per_kg:Number($('a-ppk').value), half_distance_km:Number($('a-half').value) };
+  if (!(comp.points_per_kg>0 && comp.half_distance_km>0)){ $('a-examples').innerHTML = ''; return; }
+  const spots = [['Takapuna Beach',1],['Rangitoto',9],['Tiritiri Matangi',24],['Leigh',56],['Great Barrier (west)',80]];
+  $('a-examples').innerHTML = '<tr><th>Roughly</th><th>2 kg</th><th>5 kg</th><th>10 kg</th></tr>' + spots.map(([n,d]) =>
+    `<tr><td>${n}, ${d} km</td>${[2,5,10].map(w => `<td>${(w*S.multiplier(d,comp)).toFixed(1)}</td>`).join('')}</tr>`).join('');
+}
+['a-ppk','a-half'].forEach(id => $(id).addEventListener('input', examples));
+
+async function saveSettings(){
+  const btn = $('btn-settings'); btn.disabled = true;
+  try {
+    apply(await api({ action:'settings', name:$('a-name').value, status:$('a-status').value, entries_open:$('a-open').value==='true',
+      date_start:$('a-start').value, date_end:$('a-end').value, rules_text:$('a-rules').value, prizes_text:$('a-prizes').value,
+      count_best:Number($('a-best').value),
+      points_per_kg:Number($('a-ppk').value), half_distance_km:Number($('a-half').value) }));
+    say('admin-msg', 'Saved.', true);
+  } catch(e){ say('admin-msg', e.message); }
+  btn.disabled = false;
+}
+
+$('tabs').addEventListener('click', e => {
+  const t = e.target.closest('.tab'); if (!t) return;
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x===t));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-'+t.dataset.tab));
+  if (t.dataset.tab === 'enter' && map) map.invalidateSize();
+});
+</script>
+<script src="/nav.js"></script>
+<script>boot();</script>
+</body>
+</html>

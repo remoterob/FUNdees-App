@@ -260,8 +260,9 @@ async function doSignIn() {
     err('signin', error.message.includes('Invalid') ? 'Email or password is incorrect.' : error.message);
     return;
   }
-  // Success - go to portal
-  window.location.href = '/';
+  // Success - back to the page that sent them here, if it's one we know
+  const next = new URLSearchParams(window.location.search).get('next');
+  window.location.href = next === '/snapper-slayer.html' ? next : '/';
 }
 
 // FORGOT PASSWORD
