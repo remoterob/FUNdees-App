@@ -1819,7 +1819,7 @@
         const planLeadIds = [...new Set((plans||[]).map(p => p.lead_member_id).filter(Boolean))];
         const planLeadMap = {};
         if (planLeadIds.length) {
-          const { data: leadMembers } = await sb.from('members').select('id, full_name').in('id', planLeadIds);
+          const { data: leadMembers } = await sb.from('member_names').select('id, full_name').in('id', planLeadIds);
           (leadMembers||[]).forEach(m => { planLeadMap[m.id] = m.full_name; });
         }
 
@@ -2018,7 +2018,7 @@
       ...(rigMembers || []).map(rm => rm.member_id)
     ])];
     const { data: memberRows } = memberIds.length
-      ? await sb.from('members').select('id, full_name').in('id', memberIds)
+      ? await sb.from('member_names').select('id, full_name').in('id', memberIds)
       : { data: [] };
     const nameOf = {}; (memberRows || []).forEach(m => { nameOf[m.id] = m.full_name; });
 
