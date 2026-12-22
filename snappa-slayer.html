@@ -94,13 +94,6 @@ a.link{color:var(--surge);text-decoration:none;font-weight:500}
 <div class="wrap">
   <div class="center-msg" id="loading">Loading…</div>
 
-  <div class="center-msg" id="guest" style="display:none">
-    <h1><img class="logo" src="/snappa-slayer.webp" width="1000" height="417" alt="FUNdees Snappa Slayer"></h1>
-    <p style="margin:1rem 0 1.5rem">Big snapper, close to home.<br>Sign in with your FUNdees account to enter.</p>
-    <a class="btn" href="/auth.html?next=/snappa-slayer.html" style="display:inline-block;text-decoration:none">Sign In</a>
-    <p style="margin-top:1rem;font-size:0.82rem">No account? <a class="link" href="/auth.html?tab=signup&amp;next=/snappa-slayer.html">Join the club</a> first.</p>
-  </div>
-
   <div class="center-msg" id="no-comp" style="display:none">
     <h2>No Competition Open</h2>
     <p id="no-comp-text">Snappa Slayer isn't running right now. Check back soon.</p>
@@ -119,11 +112,12 @@ a.link{color:var(--surge);text-decoration:none;font-weight:500}
       <button class="tab active" data-tab="enter">Enter a Snapper</button>
       <button class="tab" data-tab="rules">Rules</button>
       <button class="tab" data-tab="scores">Leaderboard</button>
-      <button class="tab" data-tab="mine">My Fish</button>
+      <button class="tab" data-tab="mine" id="tab-mine">My Fish</button>
       <button class="tab" data-tab="admin" id="tab-admin" style="display:none">Admin</button>
     </div>
 
     <div class="panel active" id="panel-enter">
+      <div class="notice" id="join-note" style="display:none"></div>
       <div class="notice warn" id="closed-note" style="display:none"></div>
       <div id="current"></div>
       <div class="card" id="enter-card">
@@ -147,10 +141,10 @@ a.link{color:var(--surge);text-decoration:none;font-weight:500}
           <div><label class="lbl" for="f-lat">Latitude</label><input class="field" id="f-lat" type="text" autocomplete="off" placeholder="-36.7850 or 36 47.10 S"></div>
           <div><label class="lbl" for="f-lng">Longitude</label><input class="field" id="f-lng" type="text" autocomplete="off" placeholder="174.7820 or 174 46.92 E"></div>
         </div>
-        <div class="hint" >Your location won't be shared. Other people only see the distance from the PumpHouse. Only you and the comp admins can see the spot.</div>
+        <div class="hint" >Your location won't be shared. Only you and the comp admins can see the spot.</div>
 
         <div class="notice score-box" id="score-box" aria-live="polite"></div>
-        <div class="hint">By entering, you confirm your fish follows the comp rules.</div>
+        <div class="hint">By entering, you confirm your fish follows the comp rules. Your name, photo, weight, score and distance from the PumpHouse will be public on the leaderboards.</div>
         <button class="btn" id="btn-log" onclick="logCatch()">Enter Snapper</button>
         <div class="msg" id="enter-msg" role="status"></div>
       </div>
@@ -229,18 +223,18 @@ const S = window.SnapperScoring, ZONES = window.SnapperZones;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-let state = { comp:null, catches:[], leaderboard:[], is_admin:false };
+let state = { comp:null, catches:[], leaderboard:[], heaviest:[], viewer:{} };
 let photo = null, map = null, pin = null, spot = null;   // spot = { lat, lng } once valid
 
-function show(id){ ['loading','guest','no-comp','app'].forEach(x => $(x).style.display = x===id ? 'block' : 'none'); }
+function show(id){ ['loading','no-comp','app'].forEach(x => $(x).style.display = x===id ? 'block' : 'none'); }
 function say(id, text, ok){ $(id).className = 'msg ' + (ok ? 'ok' : 'err'); $(id).textContent = text; }
 
 async function api(payload){
   const { data:{ session } } = await sb.auth.getSession();
-  if (!session) throw new Error('You have been signed out. Sign in again.');
+  if (!session && payload) throw new Error('You have been signed out. Sign in again.');
   const res = await fetch('/.netlify/functions/ss-snapper', {
     method: payload ? 'POST' : 'GET',
-    headers: { 'Content-Type':'application/json', 'Authorization':`Bearer ${session.access_token}` },
+    headers: { 'Content-Type':'application/json', ...(session && { 'Authorization':`Bearer ${session.access_token}` }) },
     body: payload ? JSON.stringify(payload) : undefined
   });
   const d = await res.json().catch(() => ({}));
@@ -250,10 +244,12 @@ async function api(payload){
 
 async function boot(){
   const { data:{ session } } = await sb.auth.getSession();
-  if (!session){ show('guest'); if (window.fnSetAuth) window.fnSetAuth(null,false); return; }
-  const { data: member } = await sb.from('members').select('id, is_admin, is_qualified_lead').eq('auth_user_id', session.user.id).maybeSingle();
+  const { data: member } = !session ? {} : await sb.from('members').select('id, is_admin, is_qualified_lead').eq('auth_user_id', session.user.id).maybeSingle();
   if (window.fnSetAuth) window.fnSetAuth(member || null, false);
-  try { apply(await api()); }
+  try {
+    apply(await api());
+    if (state.comp && !canEnter()) openTab('scores');   // visitors start on the leaderboard
+  }
   catch(e){ $('no-comp').querySelector('h2').textContent = 'Could not load'; $('no-comp-text').textContent = e.message; show('no-comp'); }
 }
 
@@ -265,6 +261,8 @@ function apply(next){
   setupMap();
 }
 
+const canEnter = () => !!state.viewer.active;
+
 function render(){
   const c = state.comp;
   $('comp-name').alt = c.name;
@@ -275,7 +273,13 @@ function render(){
   $('practice-note').innerHTML = `<strong style="font-weight:500">Practice round.</strong> Have a play. Nothing you enter now counts, and the leaderboards start fresh when the comp opens on ${day(c.date_start)}.`;
   $('closed-note').style.display = open ? 'none' : '';
   $('closed-note').textContent = { before:`Entries open on ${day(c.date_start)}.`, after:`The comp finished on ${day(c.date_end)}.` }[state.entry_state] || 'Entries are closed right now.';
-  $('btn-log').disabled = !open;
+  $('btn-log').disabled = !open || !canEnter();
+  $('join-note').style.display = canEnter() ? 'none' : '';
+  $('join-note').innerHTML = (state.viewer.signed_in
+    ? 'You need an active FUNdees membership to enter, and yours isn\'t active yet. You can start it from <a class="link" href="/portal.html">My Account</a>.'
+    : 'You need to be an active FUNdees member to enter. <a class="link" href="/auth.html?next=/snappa-slayer.html">Sign in</a> or <a class="link" href="/auth.html?tab=signup&amp;next=/snappa-slayer.html">join the club</a>.')
+    + ' You can still use the weight and map below to see what a fish would score.';
+  $('tab-mine').style.display = state.viewer.signed_in ? '' : 'none';
   $('rules-dates').textContent = `${day(c.date_start)} to ${day(c.date_end)}, both days included.`;
   $('rules-text').textContent = c.rules_text;
   $('prizes-text').textContent = c.prizes_text || 'Prizes to be announced.';
@@ -304,8 +308,8 @@ function render(){
   $('btn-log').textContent = btnLabel();
   $('current').innerHTML = best ? `<div class="sec-h">Your Current Fish</div>${(best === heavy ? [best] : [best, heavy]).map(x => catchRow(x, false, bestNote(x))).join('')}<div class="hint" style="margin-bottom:1.25rem">Got a better one? Enter it below. It takes over if it scores more points, and counts for biggest fish if it's heavier.</div>` : '';
 
-  $('tab-admin').style.display = state.is_admin ? '' : 'none';
-  if (state.is_admin){
+  $('tab-admin').style.display = state.viewer.is_admin ? '' : 'none';
+  if (state.viewer.is_admin){
     $('a-name').value = c.name; $('a-status').value = c.status; $('a-open').value = String(c.entries_open);
     $('a-best').value = c.count_best;
     $('a-practice').value = String(c.practice_open); $('a-start').value = c.date_start; $('a-end').value = c.date_end; $('a-rules').value = c.rules_text; $('a-prizes').value = c.prizes_text;
@@ -466,7 +470,7 @@ async function logCatch(){
     apply(next);
     say('enter-msg', (state.entry_state === 'practice' ? 'Practice snapper' : 'Snapper') + ' entered. See the Leaderboard tab for where you sit.', true);
   } catch(e){ say('enter-msg', e.message); }
-  btn.textContent = btnLabel(); btn.disabled = !['open','practice'].includes(state.entry_state);
+  btn.textContent = btnLabel(); btn.disabled = !canEnter() || !['open','practice'].includes(state.entry_state);
 }
 
 async function removeCatch(id){
@@ -496,12 +500,12 @@ async function saveSettings(){
   btn.disabled = false;
 }
 
-$('tabs').addEventListener('click', e => {
-  const t = e.target.closest('.tab'); if (!t) return;
-  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x===t));
-  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-'+t.dataset.tab));
-  if (t.dataset.tab === 'enter' && map) map.invalidateSize();
-});
+function openTab(name){
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.tab === name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-'+name));
+  if (name === 'enter' && map) map.invalidateSize();
+}
+$('tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) openTab(t.dataset.tab); });
 </script>
 <script src="/nav.js"></script>
 <script>boot();</script>

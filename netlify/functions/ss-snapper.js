@@ -5,7 +5,10 @@
 // locations are only returned to the person who entered them and to admins.
 // The leaderboards never carry a location, whoever is asking.
 //
-// GET                                             → { comp, entry_state, catches, leaderboard, heaviest, is_admin }
+// Anyone can GET, signed in or not. Only active members (members.status) can log.
+//
+// GET                                             → { comp, entry_state, leaderboard, heaviest, catches, viewer }
+//                                                   catches: your own, or all as admin
 // POST { action:'log', weight_g, lat, lng, photo_url }
 // POST { action:'delete', catch_id }              → own catch, or any as admin
 // POST { action:'settings', ...fields }           → admin only
@@ -68,30 +71,33 @@ async function currentComp(isAdmin) {
 }
 
 async function readState(comp, member) {
-  if (!comp) return { comp: null, is_admin: !!member.is_admin };
+  const viewer = { signed_in: !!member, active: member?.status === 'active', is_admin: !!member?.is_admin };
+  if (!comp) return { comp: null, viewer };
   // Practice entries only ever show during practice. They are kept, but never count.
   const rows = await must(supabaseAdmin.from('ss_catches')
     .select('id, member_id, weight_g, lat, lng, photo_url, created_at, members(full_name)')
     .eq('competition_id', comp.id).eq('deleted', false).eq('practice', isPractice(comp)).order('created_at', { ascending: false }));
 
   const catches = rows.map(r => {
-    const mine = r.member_id === member.id;
+    const mine = !!member && r.member_id === member.id;
     const c = {
       id: r.id, member_id: r.member_id, name: r.members?.full_name || 'Member', mine,
       weight_g: r.weight_g, photo_url: r.photo_url, created_at: r.created_at,
-      can_delete: mine ? (isOpen(comp) || !!member.is_admin) : !!member.is_admin,
+      can_delete: viewer.is_admin || (mine && isOpen(comp)),
       ...S.scoreCatch(r.weight_g, r.lat, r.lng, comp)
     };
     return c;
   });
-  const boards = { leaderboard: S.leaderboard(catches, comp.count_best), heaviest: S.heaviest(catches) };
-  // Spots are added after the leaderboards are built, on copies, so they can't leak into them.
-  const withSpots = catches.map((c, i) =>
-    c.mine || member.is_admin ? { ...c, lat: rows[i].lat, lng: rows[i].lng } : c);
-  return { comp, entry_state: S.entryState(comp, S.nzToday()), catches: withSpots, ...boards, is_admin: !!member.is_admin };
+  // The leaderboards are public, so list exactly what they show. Never a location or an id.
+  const shown = ({ name, photo_url, weight_g, distance_km, score }) => ({ name, photo_url, weight_g, distance_km, score });
+  const leaderboard = S.leaderboard(catches, comp.count_best).map(r => ({ name: r.name, fish: r.fish, score: r.score, best: shown(r.best) }));
+  const heaviest = S.heaviest(catches).map(shown);
+  const visible = catches.map((c, i) => ({ ...c, lat: rows[i].lat, lng: rows[i].lng })).filter(c => c.mine || viewer.is_admin);
+  return { comp, entry_state: S.entryState(comp, S.nzToday()), leaderboard, heaviest, catches: visible, viewer };
 }
 
 async function logCatch(comp, member, body) {
+  if (member.status !== 'active') throw new UserError('You need an active FUNdees membership to enter.', 403);
   if (!isOpen(comp)) throw new UserError('Entries are closed right now.');
   const weight_g = Math.round(Number(body.weight_g));
   if (!(weight_g > 0)) throw new UserError('Enter the weight of your snapper.');
@@ -139,12 +145,11 @@ exports.handler = async (event) => {
 
   try {
     const auth = await authenticate(event);
-    if (auth.error) return reply(auth.statusCode, { error: auth.error });
-    const member = auth.member;
-    if (!member) return reply(403, { error: 'No member profile found for this account.' });
-
-    let comp = await currentComp(member.is_admin);
+    const member = auth.member || null;
+    let comp = await currentComp(member?.is_admin);
     if (event.httpMethod === 'POST') {
+      if (auth.error) return reply(auth.statusCode, { error: auth.error });
+      if (!member) return reply(403, { error: 'No member profile found for this account.' });
       if (!comp) throw new UserError('No competition is open right now.');
       let body;
       try { body = JSON.parse(event.body || '{}') || {}; } catch (_) { throw new UserError('Bad request.'); }
