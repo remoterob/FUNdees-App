@@ -13,6 +13,7 @@
 const { authenticate } = require('./_auth');
 const { corsHeaders } = require('./_cors');
 const { supabaseAdmin } = require('./_supabase');
+const { compFinished, FINISH_COLUMNS } = require('./_sc-status');
 
 function pointsFor(base, weightG) {
   return (base || 0) + Math.min(80, Math.max(0, Math.floor((weightG || 0) / 100)));
@@ -32,9 +33,13 @@ exports.handler = async (event) => {
     const body = JSON.parse(event.body || '{}');
 
     const { data: comp, error: compErr } = await supabaseAdmin
-      .from('sc_competitions').select('id, spearing_open, status').eq('status', 'active').maybeSingle();
+      .from('sc_competitions').select(`id, status, ${FINISH_COLUMNS}`).eq('status', 'active').maybeSingle();
     if (compErr) throw compErr;
     if (!comp) return { statusCode: 400, headers, body: JSON.stringify({ error: 'No competition is open right now.' }) };
+
+    // Finished: the results are final, so only an admin can still change catches.
+    if (compFinished(comp) && !member.is_admin)
+      return { statusCode: 400, headers, body: JSON.stringify({ error: 'This competition has finished, so results can no longer be changed.' }) };
 
     const { data: competitor } = await supabaseAdmin
       .from('sc_competitors').select('id').eq('competition_id', comp.id).eq('member_id', member.id).maybeSingle();

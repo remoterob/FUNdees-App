@@ -14,6 +14,7 @@
 const { authenticate } = require('./_auth');
 const { corsHeaders } = require('./_cors');
 const { supabaseAdmin } = require('./_supabase');
+const { compFinished } = require('./_sc-status');
 
 // Fields a competitor is allowed to write about themselves.
 const ALLOWED = [
@@ -44,6 +45,11 @@ exports.handler = async (event) => {
       .maybeSingle();
     if (compErr) throw compErr;
     if (!comp) return { statusCode: 400, headers, body: JSON.stringify({ error: 'No competition is open right now.' }) };
+
+    // Finished: no new registrations, and no edits to existing ones.
+    if (compFinished(comp)) {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: 'This competition has finished, so registration is closed.' }) };
+    }
 
     // Is this member already registered? (existing competitors can always edit)
     const { data: existing } = await supabaseAdmin

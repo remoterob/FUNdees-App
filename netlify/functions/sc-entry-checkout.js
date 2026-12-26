@@ -8,6 +8,7 @@
 
 const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 const { supabaseAdmin } = require('./_supabase');
+const { compFinished, FINISH_COLUMNS } = require('./_sc-status');
 const { corsHeaders, resolveBaseUrl } = require('./_cors');
 const { authenticate } = require('./_auth');
 
@@ -32,11 +33,13 @@ exports.handler = async (event) => {
     // Active competition + fee
     const { data: comp, error: compErr } = await supabaseAdmin
       .from('sc_competitions')
-      .select('id, name, entry_fee, status')
+      .select(`id, name, entry_fee, status, ${FINISH_COLUMNS}`)
       .eq('status', 'active')
       .maybeSingle();
     if (compErr) throw compErr;
     if (!comp) return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: 'No competition is open right now.' }) };
+
+    if (compFinished(comp)) return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: 'finished', message: 'This competition has finished, so entry payments are closed.' }) };
 
     const fee = Number(comp.entry_fee) || 0;
     if (fee <= 0) return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: 'no_fee', message: 'This competition has no entry fee.' }) };
