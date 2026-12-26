@@ -2,7 +2,8 @@
 //
 // Spear & Cook — emails every registered competitor who hasn't paid the
 // entry fee yet. Runs weekly on the schedule in netlify.toml. Does nothing
-// unless there's an ACTIVE competition with an entry fee above zero.
+// unless there's an ACTIVE competition with an entry fee above zero, and
+// stops once that competition is finished (see _sc-status.js).
 //
 // Scheduled runs include `next_run` in the body. Any other call must come
 // from an admin (POST with their Supabase JWT), so they can send one now.
@@ -11,6 +12,7 @@
 const { authenticate } = require('./_auth');
 const { corsHeaders } = require('./_cors');
 const { supabaseAdmin } = require('./_supabase');
+const { compFinished, FINISH_COLUMNS } = require('./_sc-status');
 
 const FROM = 'Spear & Cook <noreply@spearfishingfundamentals.com>';
 const APP_URL = process.env.URL || 'https://spearfishingfundamentals.com';
@@ -36,13 +38,17 @@ exports.handler = async (event) => {
 
   try {
     const { data: comp, error: compErr } = await supabaseAdmin
-      .from('sc_competitions').select('id, name, entry_fee')
+      .from('sc_competitions').select(`id, name, entry_fee, ${FINISH_COLUMNS}`)
       .eq('status', 'active').maybeSingle();
     if (compErr) throw compErr;
 
     const fee = Number(comp?.entry_fee) || 0;
     if (!comp || fee <= 0) {
       return { statusCode: 200, headers, body: JSON.stringify({ sent: 0, note: 'No active competition with an entry fee' }) };
+    }
+
+    if (compFinished(comp)) {
+      return { statusCode: 200, headers, body: JSON.stringify({ sent: 0, note: 'Competition is finished' }) };
     }
 
     const { data: unpaid, error: uErr } = await supabaseAdmin

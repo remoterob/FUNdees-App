@@ -77,7 +77,7 @@ a.link{color:var(--surge);text-decoration:none;font-weight:500}
   <!-- GUEST (not signed in) -->
   <div class="center-msg" id="guest" style="display:none">
     <h2>Spear &amp; Cook</h2>
-    <p style="margin-bottom:1.5rem">A paired spearfishing &amp; cook-off competition.<br>Sign in with your FUNdees account to enter.</p>
+    <p style="margin-bottom:1.5rem">A paired spearfishing &amp; cook-off competition.<br>Sign in with your FUNdees account to take part or see the results.</p>
     <a class="btn" href="/auth.html" style="display:inline-block;text-decoration:none">Sign In</a>
     <p style="margin-top:1rem;font-size:0.82rem">No account? <a class="link" href="/auth.html?tab=signup">Join the club</a> first.</p>
   </div>
@@ -94,6 +94,7 @@ a.link{color:var(--surge);text-decoration:none;font-weight:500}
       <h1 id="comp-name">Spear &amp; Cook</h1>
       <div class="sub" id="comp-sub"></div>
     </div>
+    <div class="notice" id="finished-note" style="display:none">🏁 This competition has finished. Thanks to everyone who took part. Here are the results.</div>
 
     <div class="tabs" id="tabs">
       <button class="tab active" data-tab="competitor">Competitor</button>
@@ -332,7 +333,9 @@ async function boot(){
   renderCompetitor();
   renderEntry();
   renderRules();
+  applyPhase();
   show('app');
+  if (compFinished()) return;
   loadMyTeam();
 
   // Return from Stripe entry checkout
@@ -341,6 +344,28 @@ async function boot(){
     const s = document.getElementById('reg-status');
     s.className = 'notice'; s.innerHTML = '✅ Entry payment received — thanks! You\'re all set.';
   }
+}
+
+// Over once results are revealed and registration, catch logging and judging
+// are all closed. Keep in step with netlify/functions/_sc-status.js.
+function compFinished(){
+  const c = state.competition;
+  return c.cook_results_visible === true && !c.registration_open && !c.spearing_open && !c.judging_open;
+}
+
+// Finished → everyone sees just the results (admins keep their Admin tab).
+function applyPhase(){
+  const over = compFinished(), isAdmin = !!state.member?.is_admin;
+  document.querySelectorAll('#tabs .tab').forEach(t => {
+    const tab = t.dataset.tab;
+    if (tab === 'admin') return;
+    t.style.display = over && tab !== 'scores' ? 'none' : '';
+    if (tab === 'scores') t.textContent = over ? 'Results' : 'Scores';
+  });
+  document.getElementById('tabs').style.display = over && !isAdmin ? 'none' : '';
+  document.getElementById('finished-note').style.display = over ? '' : 'none';
+  const active = document.querySelector('#tabs .tab.active')?.dataset.tab;
+  if (over && active !== 'scores' && active !== 'admin') document.querySelector('#tabs .tab[data-tab="scores"]').click();
 }
 
 function renderComp(){
@@ -986,6 +1011,7 @@ async function toggleComp(field, val){
   const { error } = await sb.from('sc_competitions').update({ [field]: val }).eq('id', state.competition.id);
   if (error){ adminErr(error); renderToggles(); return; }
   state.competition[field] = val;
+  applyPhase();
 }
 
 async function saveEntryFee(){
